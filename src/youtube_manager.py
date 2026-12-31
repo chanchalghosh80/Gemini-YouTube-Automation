@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,47 @@ def get_credentials():
     return creds
 
 
+def _sanitize_youtube_text(
+    text: str,
+    max_bytes: int = 5000,
+    max_chars: int | None = None,
+    single_line: bool = False,
+) -> str:
+    """Sanitize metadata text to satisfy YouTube Data API v3 constraints."""
+    s = str(text or "")
+    s = s.replace("->", "→").replace("<-", "←").replace(">=", "≥").replace("<=", "≤")
+    # YouTube rejects ASCII '<' and '>' in snippet titles, descriptions, and tags.
+    s = s.replace("<", "‹").replace(">", "›")
+    if single_line:
+        s = re.sub(r"[\x00-\x1f\x7f]+", " ", s)
+        s = re.sub(r"\s+", " ", s).strip()
+    else:
+        s = s.replace("\r\n", "\n").replace("\r", "\n")
+        s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+", "", s).strip()
+    if max_chars is not None and len(s) > max_chars:
+        s = s[:max_chars].rstrip()
+    encoded = s.encode("utf-8")
+    if len(encoded) > max_bytes:
+        s = encoded[:max_bytes].decode("utf-8", errors="ignore").rstrip()
+    return s
+
+
+def _sanitize_youtube_tags(tags: list[Any], max_count: int = 15, max_total_chars: int = 480) -> list[str]:
+    """Sanitize and bound YouTube tags (no '<'/'>', within total character cap)."""
+    cleaned: list[str] = []
+    total_len = 0
+    for raw in tags:
+        tag = _sanitize_youtube_text(str(raw), max_bytes=300, max_chars=100, single_line=True)
+        if not tag or tag in cleaned:
+            continue
+        cost = len(tag) + (2 if " " in tag else 0) + (1 if cleaned else 0)
+        if len(cleaned) >= max_count or total_len + cost > max_total_chars:
+            break
+        cleaned.append(tag)
+        total_len += cost
+    return cleaned
+
+
 def _youtube_client():
     from googleapiclient.discovery import build
 
@@ -92,9 +134,9 @@ def upload_video(
 
     body = {
         "snippet": {
-            "title": str(meta["title"])[:100],
-            "description": str(meta["description"])[:5000],
-            "tags": list(meta.get("tags", []))[:15],
+            "title": _sanitize_youtube_text(meta["title"], max_bytes=400, max_chars=100, single_line=True),
+            "description": _sanitize_youtube_text(meta["description"], max_bytes=5000),
+            "tags": _sanitize_youtube_tags(list(meta.get("tags", [])), max_count=15),
             "categoryId": str(meta.get("category_id", "28")),
         },
         "status": status_body,
@@ -215,8 +257,8 @@ def get_or_create_playlist(
         part="snippet,status",
         body={
             "snippet": {
-                "title": title[:150],
-                "description": description[:5000],
+                "title": _sanitize_youtube_text(title, max_bytes=600, max_chars=150, single_line=True),
+                "description": _sanitize_youtube_text(description, max_bytes=5000),
             },
             "status": {
                 "privacyStatus": privacy_status,

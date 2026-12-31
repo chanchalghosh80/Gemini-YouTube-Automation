@@ -231,9 +231,9 @@ Math Guidance: {math_guide}
 
 Return ONLY valid JSON with this exact schema:
 {{
-  "title": "Short clear SEO title for the topic (do NOT add episode prefix; system adds it)",
-  "description": "Structured YouTube description summarizing what students learn in this lesson",
-  "tags": ["10-12 relevant ML/AI tutorial tags"],
+  "title": "Short clear SEO title for the topic (do NOT add episode prefix; system adds it; no < or >)",
+  "description": "Structured YouTube description summarizing what students learn in this lesson (do NOT use < or > characters)",
+  "tags": ["10-12 relevant ML/AI tutorial tags (no < or >)"],
   "thumbnail_badge": "2 words max e.g. WEEK {lesson['module_number']} ML",
   "thumbnail_text": "3-5 words punchy study headline",
   "cta": "Short subscribe + comment practice question CTA",

@@ -125,7 +125,7 @@
       "has_code": false,
       "has_math": false,
       "learning_objectives": [
-        "Hierarchy: AI > ML > DL",
+        "Hierarchy: AI includes ML, which includes DL",
         "When to use rules vs ML vs DL",
         "Data and compute requirements"
       ]
