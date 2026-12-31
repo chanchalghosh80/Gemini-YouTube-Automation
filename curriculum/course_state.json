@@ -1,6 +1,7 @@
 {
   "playlists": {
-    "long": "PLdvsSpqlGylY"
+    "long": "PLdvsSpqlGylY",
+    "short": "PLT-LLkNy-zvs"
   },
   "long": {
     "1": {
@@ -11,5 +12,13 @@
       "published_at_utc": "2026-12-31T13:07:44.922594Z"
     }
   },
-  "short": {}
+  "short": {
+    "1": {
+      "status": "published",
+      "video_id": "YjhonEAS3BY",
+      "url": "https://youtube.com/watch?v=YjhonEAS3BY",
+      "title": "ML in 60s #01 | What is Artificial Intelligence? #Shorts #MachineLearning #AI",
+      "published_at_utc": "2026-12-31T13:37:00.283810Z"
+    }
+  }
 }
