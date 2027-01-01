@@ -237,6 +237,250 @@ def _build_gradient_canvas(
     return base.convert("RGBA")
 
 
+def _render_code_panel(
+    draw: ImageDraw.ImageDraw,
+    code_snippet: str,
+    panel_x1: int,
+    panel_y1: int,
+    panel_x2: int,
+    panel_y2: int,
+    accent1: tuple[int, int, int],
+    text_muted: tuple[int, int, int],
+    mono_path: str,
+) -> None:
+    """Draw a dark Python code editor panel on long-form slides."""
+    draw.rounded_rectangle(
+        [panel_x1, panel_y1, panel_x2, panel_y2],
+        radius=24,
+        fill=(9, 13, 22, 238),
+        outline=(*accent1, 165),
+        width=2,
+    )
+    draw.rounded_rectangle([panel_x1, panel_y1, panel_x2, panel_y1 + 58], radius=24, fill=(17, 24, 39, 245))
+    draw.rectangle([panel_x1, panel_y1 + 34, panel_x2, panel_y1 + 58], fill=(17, 24, 39, 245))
+    for di, dcol in enumerate([(248, 113, 113), (251, 191, 36), (52, 211, 153)]):
+        dx = panel_x1 + 32 + di * 26
+        draw.ellipse([dx - 7, panel_y1 + 22, dx + 7, panel_y1 + 36], fill=(*dcol, 240))
+    hdr_font = _load_font(mono_path, 22)
+    draw.text((panel_x1 + 124, panel_y1 + 29), "lesson.py", font=hdr_font, fill=(*text_muted, 230), anchor="lm")
+
+    c_lines = [ln.rstrip() for ln in code_snippet.splitlines()][:16]
+    # Fit longer Python lines without awkward "..." truncation
+    code_font = _load_font(mono_path, 16 if any(len(ln) > 52 for ln in c_lines) else 19)
+    line_step = 34 if len(c_lines) > 12 else 38
+    max_chars = 59 if any(len(ln) > 52 for ln in c_lines) else 52
+    cy = panel_y1 + 92
+    for cl in c_lines:
+        if cy > panel_y2 - 34:
+            break
+        txt = cl if len(cl) <= max_chars else cl[: max_chars - 3] + "..."
+        stripped = txt.lstrip()
+        col = (148, 163, 184, 230) if stripped.startswith("#") else (226, 232, 240, 250)
+        if any(stripped.startswith(kw) for kw in ("import ", "from ", "def ", "class ", "return ", "for ", "if ", "elif ", "else:", "while ", "with ")):
+            col = (56, 189, 248, 255)
+        draw.text((panel_x1 + 26, cy), txt, font=code_font, fill=col, anchor="lm")
+        cy += line_step
+
+
+def _render_derivation_panel(
+    draw: ImageDraw.ImageDraw,
+    steps: list[str],
+    title: str,
+    panel_x1: int,
+    panel_y1: int,
+    panel_x2: int,
+    panel_y2: int,
+    accent1: tuple[int, int, int],
+    accent2: tuple[int, int, int],
+    text_primary: tuple[int, int, int],
+    text_muted: tuple[int, int, int],
+    font_bold_path: str,
+    mono_path: str,
+) -> None:
+    """Draw a step-by-step mathematical derivation board."""
+    draw.rounded_rectangle(
+        [panel_x1, panel_y1, panel_x2, panel_y2],
+        radius=24,
+        fill=(9, 19, 34, 238),
+        outline=(*accent1, 185),
+        width=2,
+    )
+    draw.rounded_rectangle([panel_x1, panel_y1, panel_x2, panel_y1 + 60], radius=24, fill=(14, 34, 58, 245))
+    draw.rectangle([panel_x1, panel_y1 + 36, panel_x2, panel_y1 + 60], fill=(14, 34, 58, 245))
+    hdr_font = _load_font(font_bold_path, 22)
+    draw.text((panel_x1 + 28, panel_y1 + 30), (title or "MATH DERIVATION").upper()[:30], font=hdr_font, fill=(*accent1, 255), anchor="lm")
+
+    clean_steps = [str(s).strip() for s in steps if str(s).strip()][:7]
+    if not clean_steps:
+        return
+    step_font = _load_font(mono_path, 20 if len(clean_steps) <= 5 else 18)
+    idx_font = _load_font(font_bold_path, 18)
+    inner_w = (panel_x2 - panel_x1) - 86
+    usable_h = (panel_y2 - panel_y1) - 108
+    slot_h = max(62, usable_h // max(len(clean_steps), 1))
+    cy = panel_y1 + 88
+
+    for i, raw in enumerate(clean_steps):
+        is_last = i == len(clean_steps) - 1
+        card_h = min(slot_h - 14, 92)
+        if cy + card_h > panel_y2 - 24:
+            break
+        fill_col = (14, 62, 92, 235) if is_last else (15, 23, 42, 210)
+        outline_col = (*accent1, 235) if is_last else (*accent2, 120)
+        draw.rounded_rectangle([panel_x1 + 24, cy, panel_x2 - 24, cy + card_h], radius=14, fill=fill_col, outline=outline_col, width=2 if is_last else 1)
+
+        bx = panel_x1 + 48
+        by = cy + card_h // 2
+        draw.ellipse([bx - 14, by - 14, bx + 14, by + 14], fill=(*(accent1 if is_last else accent2), 235))
+        draw.text((bx, by), str(i + 1), font=idx_font, fill=(9, 13, 22, 255), anchor="mm")
+
+        lines = _wrap_text(draw, raw, step_font, inner_w - 28)[:2]
+        lh = 26
+        start_ty = by - int((len(lines) - 1) * lh / 2)
+        for li, line in enumerate(lines):
+            draw.text((panel_x1 + 76, start_ty + li * lh), line, font=step_font, fill=(186, 230, 253, 255) if is_last else (*text_primary, 240), anchor="lm")
+
+        if not is_last and cy + card_h + 10 < panel_y2 - 28:
+            mid_x = (panel_x1 + panel_x2) // 2
+            draw.line([(mid_x, cy + card_h), (mid_x, cy + slot_h)], fill=(*accent1, 180), width=2)
+            draw.polygon([(mid_x - 6, cy + slot_h - 8), (mid_x + 6, cy + slot_h - 8), (mid_x, cy + slot_h - 1)], fill=(*accent1, 210))
+        cy += slot_h
+
+
+def _render_diagram_panel(
+    draw: ImageDraw.ImageDraw,
+    diagram: dict[str, Any],
+    panel_x1: int,
+    panel_y1: int,
+    panel_x2: int,
+    panel_y2: int,
+    accent1: tuple[int, int, int],
+    accent2: tuple[int, int, int],
+    text_primary: tuple[int, int, int],
+    text_muted: tuple[int, int, int],
+    font_bold_path: str,
+    font_reg_path: str,
+) -> None:
+    """Draw a clean vector diagram (flow, layers, hierarchy, comparison, or cycle)."""
+    draw.rounded_rectangle(
+        [panel_x1, panel_y1, panel_x2, panel_y2],
+        radius=24,
+        fill=(12, 18, 32, 235),
+        outline=(*accent2, 175),
+        width=2,
+    )
+    draw.rounded_rectangle([panel_x1, panel_y1, panel_x2, panel_y1 + 58], radius=24, fill=(23, 29, 52, 245))
+    draw.rectangle([panel_x1, panel_y1 + 34, panel_x2, panel_y1 + 58], fill=(23, 29, 52, 245))
+
+    kind = str(diagram.get("kind") or "flow").lower().strip()
+    title = str(diagram.get("title") or "CONCEPT DIAGRAM").upper()[:30]
+    nodes = [str(n).strip() for n in (diagram.get("nodes") or []) if str(n).strip()][:5]
+    if not nodes:
+        nodes = ["Input", "Model", "Output"]
+
+    hdr_font = _load_font(font_bold_path, 22)
+    node_font = _load_font(font_bold_path, 22 if len(nodes) <= 4 else 19)
+    small_font = _load_font(font_reg_path, 17)
+    draw.text((panel_x1 + 28, panel_y1 + 29), title, font=hdr_font, fill=(*accent1, 255), anchor="lm")
+
+    area_x1, area_x2 = panel_x1 + 36, panel_x2 - 36
+    area_y1, area_y2 = panel_y1 + 88, panel_y2 - 36
+    cx = (area_x1 + area_x2) // 2
+    cy = (area_y1 + area_y2) // 2
+    aw = area_x2 - area_x1
+    ah = area_y2 - area_y1
+
+    if kind == "hierarchy" and len(nodes) >= 2:
+        # Nested concentric rounded rectangles (outermost = nodes[0])
+        palette = [accent2, accent1, (52, 211, 153), (245, 158, 11), (244, 114, 182)]
+        k = min(len(nodes), 4)
+        for i in range(k):
+            inset_x = int(i * (aw * 0.10))
+            inset_top = int(i * (ah * 0.16))
+            inset_bot = int(i * (ah * 0.06))
+            col = palette[i % len(palette)]
+            rx1, ry1 = area_x1 + inset_x, area_y1 + inset_top
+            rx2, ry2 = area_x2 - inset_x, area_y2 - inset_bot
+            draw.rounded_rectangle([rx1, ry1, rx2, ry2], radius=24, fill=(*col, 28 + i * 16), outline=(*col, 235), width=3)
+            label = nodes[i] if len(nodes[i]) <= 26 else nodes[i][:23] + "..."
+            ly = ry1 + 30 if i < k - 1 else (ry1 + ry2) // 2
+            draw.text((cx, ly), label, font=node_font, fill=(*text_primary, 250), anchor="mm")
+    elif kind == "comparison" and len(nodes) >= 2:
+        # Side-by-side comparison columns
+        cols = nodes[:2]
+        notes = [str(n).strip() for n in (diagram.get("notes") or []) if str(n).strip()]
+        gap = 20
+        col_w = (aw - gap) // 2
+        for ci, label in enumerate(cols):
+            col_accent = accent1 if ci == 0 else accent2
+            bx1 = area_x1 + ci * (col_w + gap)
+            bx2 = bx1 + col_w
+            draw.rounded_rectangle([bx1, area_y1 + 10, bx2, area_y2 - 10], radius=18, fill=(15, 23, 42, 225), outline=(*col_accent, 220), width=2)
+            draw.rounded_rectangle([bx1, area_y1 + 10, bx2, area_y1 + 78], radius=18, fill=(*col_accent, 210))
+            draw.rectangle([bx1, area_y1 + 48, bx2, area_y1 + 78], fill=(*col_accent, 210))
+            lbl = label if len(label) <= 18 else label[:15] + "..."
+            draw.text(((bx1 + bx2) // 2, area_y1 + 44), lbl, font=_load_font(font_bold_path, 20), fill=(9, 13, 22, 255), anchor="mm")
+            # Optional bullet lines from notes or remaining nodes
+            sub_items = [notes[ci]] if ci < len(notes) else (nodes[2 + ci : 3 + ci] if len(nodes) > 2 else [])
+            note_font = _load_font(font_reg_path, 22)
+            wrapped_lines: list[str] = []
+            for item in sub_items:
+                wrapped_lines.extend(_wrap_text(draw, item, note_font, col_w - 36)[:7])
+            body_center = (area_y1 + 78 + area_y2 - 10) // 2
+            lh = 34
+            sy = body_center - int((len(wrapped_lines) - 1) * lh / 2)
+            for wl in wrapped_lines:
+                draw.text(((bx1 + bx2) // 2, sy), wl, font=note_font, fill=(*text_primary, 240), anchor="mm")
+                sy += lh
+    elif kind == "cycle" and len(nodes) >= 3:
+        # Nodes arranged around a ring
+        r_ring = min(aw, ah) * 0.34
+        draw.ellipse([cx - r_ring, cy - r_ring, cx + r_ring, cy + r_ring], outline=(*accent1, 140), width=3)
+        n = len(nodes)
+        for i, label in enumerate(nodes):
+            ang = -np.pi / 2 + (2 * np.pi * i / n)
+            nx = int(cx + np.cos(ang) * r_ring)
+            ny = int(cy + np.sin(ang) * r_ring)
+            bw, bh = 165, 58
+            col = accent1 if i % 2 == 0 else accent2
+            draw.rounded_rectangle([nx - bw // 2, ny - bh // 2, nx + bw // 2, ny + bh // 2], radius=14, fill=(15, 23, 42, 245), outline=(*col, 235), width=2)
+            lbl = label if len(label) <= 16 else label[:13] + "..."
+            draw.text((nx, ny), lbl, font=_load_font(font_bold_path, 18), fill=(*text_primary, 250), anchor="mm")
+    elif kind == "layers":
+        # Stacked horizontal architecture layers
+        n = len(nodes)
+        gap = 18
+        bh = min(74, (ah - gap * (n - 1)) // max(n, 1))
+        total_h = n * bh + (n - 1) * gap
+        y0 = cy - total_h // 2
+        palette = [accent1, accent2, (52, 211, 153), (245, 158, 11), (56, 189, 248)]
+        for i, label in enumerate(nodes):
+            col = palette[i % len(palette)]
+            by1 = y0 + i * (bh + gap)
+            pad_step = min(i * 10, 30) if n > 2 else 0
+            draw.rounded_rectangle([area_x1 + pad_step, by1, area_x2 - pad_step, by1 + bh], radius=14, fill=(*col, 42), outline=(*col, 230), width=2)
+            lbl = label if len(label) <= 30 else label[:27] + "..."
+            draw.text((cx, by1 + bh // 2), lbl, font=node_font, fill=(*text_primary, 250), anchor="mm")
+    else:
+        # Default: vertical flowchart with arrows
+        n = len(nodes)
+        gap = 34
+        bh = min(78, (ah - gap * (n - 1)) // max(n, 1))
+        total_h = n * bh + (n - 1) * gap
+        y0 = cy - total_h // 2
+        for i, label in enumerate(nodes):
+            col = accent1 if i % 2 == 0 else accent2
+            by1 = y0 + i * (bh + gap)
+            draw.rounded_rectangle([area_x1 + 12, by1, area_x2 - 12, by1 + bh], radius=16, fill=(15, 23, 42, 230), outline=(*col, 235), width=2)
+            lbl = label if len(label) <= 30 else label[:27] + "..."
+            draw.text((cx, by1 + bh // 2), lbl, font=node_font, fill=(*text_primary, 250), anchor="mm")
+            if i < n - 1:
+                ay1 = by1 + bh
+                ay2 = ay1 + gap
+                draw.line([(cx, ay1), (cx, ay2 - 6)], fill=(*accent1, 220), width=3)
+                draw.polygon([(cx - 8, ay2 - 12), (cx + 8, ay2 - 12), (cx, ay2 - 1)], fill=(*accent1, 240))
+
+
 def render_tech_slide(
     scene: dict[str, Any],
     scene_index: int,
@@ -356,6 +600,10 @@ def render_tech_slide(
     bullets = [str(b).strip() for b in (scene.get("bullets") or []) if str(b).strip()][:4]
     key_formula = str(scene.get("key_formula") or "").strip()
     code_snippet = str(scene.get("code_snippet") or "").strip()
+    derivation_raw = scene.get("derivation_steps") or []
+    derivation_steps = [str(s).strip() for s in derivation_raw if str(s).strip()] if isinstance(derivation_raw, list) else []
+    diagram_raw = scene.get("diagram")
+    diagram = diagram_raw if isinstance(diagram_raw, dict) and diagram_raw.get("nodes") else None
     mono_path = _resolve_mono_font() or font_bold_path
 
     bullet_font = _load_font(font_reg_path, 42 if is_short else 34)
@@ -442,43 +690,30 @@ def render_tech_slide(
                     col = (56, 189, 248, 255)
                 draw.text((pad_x + 28, y_cursor + 64 + li * c_lh), txt, font=c_font, fill=col, anchor="lm")
 
-    # Long-form right-side panel: Python code editor when snippet exists, else tech HUD card
+    # Long-form right-side panel: code editor, math derivation board, diagram, or tech HUD card
     if not is_short:
-        panel_x1 = int(width * 0.65)
+        panel_x1 = int(width * 0.63)
         panel_x2 = width - pad_x
         panel_y1 = top_y + 130
-        panel_y2 = height - 190
-        if code_snippet:
-            draw.rounded_rectangle(
-                [panel_x1, panel_y1, panel_x2, panel_y2],
-                radius=24,
-                fill=(9, 13, 22, 238),
-                outline=(*accent1, 165),
-                width=2,
+        panel_y2 = height - 185
+        role = str(scene.get("role") or "").lower()
+        if code_snippet and (role == "code" or (not derivation_steps and not diagram)):
+            _render_code_panel(draw, code_snippet, panel_x1, panel_y1, panel_x2, panel_y2, accent1, text_muted, mono_path)
+        elif derivation_steps and (role in ("math", "derivation") or not diagram):
+            _render_derivation_panel(
+                draw,
+                derivation_steps,
+                str(scene.get("derivation_title") or scene.get("chapter") or "MATH DERIVATION"),
+                panel_x1, panel_y1, panel_x2, panel_y2,
+                accent1, accent2, text_primary, text_muted, font_bold_path, mono_path,
             )
-            # Editor title bar
-            draw.rounded_rectangle([panel_x1, panel_y1, panel_x2, panel_y1 + 58], radius=24, fill=(17, 24, 39, 245))
-            draw.rectangle([panel_x1, panel_y1 + 34, panel_x2, panel_y1 + 58], fill=(17, 24, 39, 245))
-            for di, dcol in enumerate([(248, 113, 113), (251, 191, 36), (52, 211, 153)]):
-                dx = panel_x1 + 32 + di * 26
-                draw.ellipse([dx - 7, panel_y1 + 22, dx + 7, panel_y1 + 36], fill=(*dcol, 240))
-            hdr_font = _load_font(mono_path, 22)
-            draw.text((panel_x1 + 124, panel_y1 + 29), "lesson.py", font=hdr_font, fill=(*text_muted, 230), anchor="lm")
-
-            c_lines = [ln.rstrip() for ln in code_snippet.splitlines()][:13]
-            code_font = _load_font(mono_path, 18)
-            line_step = 36
-            cy = panel_y1 + 92
-            for li, cl in enumerate(c_lines):
-                if cy > panel_y2 - 36:
-                    break
-                txt = cl if len(cl) <= 50 else cl[:47] + "..."
-                stripped = txt.lstrip()
-                col = (148, 163, 184, 230) if stripped.startswith("#") else (226, 232, 240, 250)
-                if any(stripped.startswith(kw) for kw in ("import ", "from ", "def ", "class ", "return ", "for ", "if ")):
-                    col = (56, 189, 248, 255)
-                draw.text((panel_x1 + 26, cy), txt, font=code_font, fill=col, anchor="lm")
-                cy += line_step
+        elif diagram:
+            _render_diagram_panel(
+                draw, diagram, panel_x1, panel_y1, panel_x2, panel_y2,
+                accent1, accent2, text_primary, text_muted, font_bold_path, font_reg_path,
+            )
+        elif code_snippet:
+            _render_code_panel(draw, code_snippet, panel_x1, panel_y1, panel_x2, panel_y2, accent1, text_muted, mono_path)
         else:
             draw.rounded_rectangle(
                 [panel_x1, panel_y1, panel_x2, panel_y2],
@@ -502,7 +737,7 @@ def render_tech_slide(
 
             hud_label_font = _load_font(font_bold_path, 24)
             draw.text((panel_x1 + 44, panel_y1 + 38), "AI SIGNAL // LIVE", font=hud_label_font, fill=(*accent1, 220))
-            draw.text((panel_x1 + 44, panel_y2 - 74), f"MODULE {scene_index + 1:02d}", font=hud_label_font, fill=(*text_muted, 220))
+            draw.text((panel_x1 + 44, panel_y2 - 74), f"SECTION {scene_index + 1:02d}", font=hud_label_font, fill=(*text_muted, 220))
 
     # Bottom progress bar
     bar_h = 12 if is_short else 10
