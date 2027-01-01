@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .config import ROOT_DIR, slugify
+from .config import IST, ROOT_DIR, now_ist, slugify
 from .script_generator import _generate_with_gemini, _generate_with_ollama
 
 CURRICULUM_DIR = ROOT_DIR / "curriculum"
@@ -107,6 +107,7 @@ def mark_lesson_published(
         "url": url,
         "title": title,
         "published_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "published_at_ist": now_ist().strftime("%Y-%m-%d %H:%M:%S IST"),
     }
     save_state(state)
 
@@ -122,6 +123,7 @@ def mark_lesson_built(lesson_number: int, video_format: str, output_dir: str) ->
         "status": "built",
         "output_dir": output_dir,
         "built_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "built_at_ist": now_ist().strftime("%Y-%m-%d %H:%M:%S IST"),
     }
     save_state(state)
 
@@ -231,9 +233,9 @@ Math Guidance: {math_guide}
 
 Return ONLY valid JSON with this exact schema:
 {{
-  "title": "Short clear SEO title for the topic (do NOT add episode prefix; system adds it; no < or >)",
-  "description": "Structured YouTube description summarizing what students learn in this lesson (do NOT use < or > characters)",
-  "tags": ["10-12 relevant ML/AI tutorial tags (no < or >)"],
+  "title": "Short clear SEO title for the topic (do NOT add episode prefix; system adds it)",
+  "description": "Structured YouTube description summarizing what students learn in this lesson",
+  "tags": ["10-12 relevant ML/AI tutorial tags"],
   "thumbnail_badge": "2 words max e.g. WEEK {lesson['module_number']} ML",
   "thumbnail_text": "3-5 words punchy study headline",
   "cta": "Short subscribe + comment practice question CTA",
@@ -548,6 +550,7 @@ def generate_course_script(
         "topic": raw_topic,
         "backend": used_backend,
         "created_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "created_at_ist": now_ist().strftime("%Y-%m-%d %H:%M:%S IST"),
         "title": title,
         "description": description,
         "tags": tags,
