@@ -24,6 +24,14 @@
       "url": "https://youtube.com/watch?v=AqJTe0cjYO0",
       "title": "ML Course #03 | History and Applications of ML (Module 1, Week 1)",
       "published_at_utc": "2026-12-31T21:13:09.904686Z"
+    },
+    "4": {
+      "status": "published",
+      "video_id": "fQyBdLc9C6k",
+      "url": "https://youtube.com/watch?v=fQyBdLc9C6k",
+      "title": "ML Course #04 | Supervised Learning (Module 1, Week 1)",
+      "published_at_utc": "2027-01-01T21:50:57.218448Z",
+      "published_at_ist": "2027-01-02 03:20:57 IST"
     }
   },
   "short": {
