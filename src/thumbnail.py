@@ -11,6 +11,16 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from .config import ROOT_DIR, hex_to_rgb, resolve_font
 
 
+MODULE_PALETTES: list[tuple[str, str, str]] = [
+    ("#22D3EE", "#8B5CF6", "#F59E0B"),  # Cyan / Violet / Amber
+    ("#34D399", "#0EA5E9", "#FACC15"),  # Emerald / Sky / Yellow
+    ("#F59E0B", "#EF4444", "#22D3EE"),  # Amber / Red / Cyan
+    ("#EC4899", "#8B5CF6", "#FDE047"),  # Pink / Violet / Yellow
+    ("#38BDF8", "#10B981", "#FB923C"),  # Sky / Emerald / Orange
+    ("#A78BFA", "#22D3EE", "#F43F5E"),  # Purple / Cyan / Rose
+]
+
+
 def _font(path: str, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     try:
         if path:
@@ -46,9 +56,16 @@ def generate_thumbnail(
     """Render a crisp 1280x720 PNG thumbnail designed for high CTR."""
     width, height = 1280, 720
     theme = cfg.get("theme", {})
-    accent1 = hex_to_rgb(theme.get("accent_primary", "#22D3EE"))
-    accent2 = hex_to_rgb(theme.get("accent_secondary", "#8B5CF6"))
-    accent_alert = hex_to_rgb(theme.get("accent_alert", "#F59E0B"))
+    mod_num = script.get("module_number")
+    if mod_num is not None:
+        p1, p2, p3 = MODULE_PALETTES[(int(mod_num) - 1) % len(MODULE_PALETTES)]
+        accent1 = hex_to_rgb(p1)
+        accent2 = hex_to_rgb(p2)
+        accent_alert = hex_to_rgb(p3)
+    else:
+        accent1 = hex_to_rgb(theme.get("accent_primary", "#22D3EE"))
+        accent2 = hex_to_rgb(theme.get("accent_secondary", "#8B5CF6"))
+        accent_alert = hex_to_rgb(theme.get("accent_alert", "#F59E0B"))
     top = np.array(hex_to_rgb(theme.get("background_top", "#090D16")), dtype=np.float32)
     bot = np.array(hex_to_rgb(theme.get("background_bottom", "#0F172A")), dtype=np.float32)
 
@@ -104,6 +121,23 @@ def generate_thumbnail(
     badge_h = (bb[3] - bb[1]) + 32
     draw.rounded_rectangle([72, 76, 72 + badge_w, 76 + badge_h], radius=14, fill=(*accent_alert, 255))
     draw.text((72 + badge_w // 2, 76 + badge_h // 2), badge, font=badge_font, fill=(9, 13, 22, 255), anchor="mm")
+
+    # Optional episode progress pill for course lessons (e.g. "03/130")
+    lesson_num = script.get("lesson_number")
+    if lesson_num is not None:
+        total_lessons = int(script.get("total_lessons") or 130)
+        prog_text = f"DAY {int(lesson_num):02d}/{total_lessons}"
+        pb = draw.textbbox((0, 0), prog_text, font=badge_font)
+        prog_w = (pb[2] - pb[0]) + 48
+        px1 = 72 + badge_w + 20
+        draw.rounded_rectangle(
+            [px1, 76, px1 + prog_w, 76 + badge_h],
+            radius=14,
+            fill=(15, 23, 42, 230),
+            outline=(*accent1, 235),
+            width=3,
+        )
+        draw.text((px1 + prog_w // 2, 76 + badge_h // 2), prog_text, font=badge_font, fill=(248, 250, 252, 255), anchor="mm")
 
     # Main high-impact headline
     headline = str(script.get("thumbnail_text") or script.get("title") or "AI EXPLAINED").upper()

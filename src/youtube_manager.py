@@ -199,6 +199,25 @@ def upload_video(
         ).execute()
         print(f"[youtube] Added video to playlist {playlist_id}.")
 
+    # Post engagement quiz/discussion comment if provided (cannot pin via API)
+    comment_text = _sanitize_youtube_text(meta.get("comment_text") or "", max_bytes=2000)
+    if comment_text:
+        try:
+            youtube.commentThreads().insert(
+                part="snippet",
+                body={
+                    "snippet": {
+                        "videoId": video_id,
+                        "topLevelComment": {
+                            "snippet": {"textOriginal": comment_text}
+                        },
+                    }
+                },
+            ).execute()
+            print("[youtube] Posted engagement comment.")
+        except Exception as exc:
+            print(f"[youtube] Note: engagement comment skipped ({exc})")
+
     return {
         "video_id": video_id,
         "url": f"https://youtube.com/watch?v={video_id}",

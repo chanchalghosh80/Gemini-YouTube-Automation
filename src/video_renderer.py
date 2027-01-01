@@ -296,6 +296,7 @@ def build_video(
         "format": video_format,
         "title": script["title"],
         "description": description,
+        "comment_text": str(script.get("comment_text") or "").strip(),
         "tags": script.get("tags", []),
         "category_id": script.get("category_id", "28"),
         "made_for_kids": script.get("made_for_kids", False),

@@ -195,7 +195,11 @@ def _build_tutorial_prompt(
             "45 to 55 seconds total spoken narration (~115-140 words across all scenes). "
             "Make it a punchy 60-second revision flashcard for students."
         )
-        structure_guide = "Scene 1: Hook question, Scene 2: Clear definition, Scene 3: Core rule/formula/code, Scene 4: Real example, Scene 5: Quick takeaway + next lesson CTA."
+        structure_guide = (
+            "Scene 1: Sharp curiosity/mistake hook in the VERY FIRST sentence (NEVER start with 'Welcome to' — hook viewers in 2 seconds!), "
+            "Scene 2: Clear simple definition, Scene 3: Core rule/formula/code, "
+            "Scene 4: Concrete real-world example, Scene 5: 1-line takeaway + specific next-lesson subscribe hook (tell viewers WHY to subscribe for the next part of the 12-week series)."
+        )
     else:
         length_guide = (
             "5 to 7 minutes target depth (~750-950 words across all scenes). "
@@ -203,23 +207,23 @@ def _build_tutorial_prompt(
         )
         if is_project:
             structure_guide = (
-                "Scene 1: Project goal & why it matters, Scene 2: Dataset & problem framing, "
+                "Scene 1: Strong outcome hook & project goal (start with what viewers will build/solve, not a slow greeting), Scene 2: Dataset & problem framing, "
                 "Scene 3: Data preprocessing & features, Scene 4: Model architecture/algorithm, "
                 "Scene 5: Training Python code walkthrough, Scene 6: Evaluation metrics & results interpretation, "
-                "Scene 7: Common mistakes & improvements, Scene 8: Recap & next project CTA."
+                "Scene 7: Common mistakes & improvements, Scene 8: Quick recap + specific next-project subscribe CTA."
             )
         else:
             structure_guide = (
-                "Scene 1: Hook & learning objectives, Scene 2: Simple definition, "
+                "Scene 1: Strong curiosity/why-it-matters hook & learning objectives (avoid slow greetings), Scene 2: Simple definition, "
                 "Scene 3: Real-life analogy & intuition, Scene 4: Core mechanics / math, "
                 "Scene 5: Practical Python example, Scene 6: Real-world ML use case, "
-                "Scene 7: Common mistakes & interview tip, Scene 8: Quick recap & next lesson teaser."
+                "Scene 7: Common mistakes & interview tip, Scene 8: Quick recap + specific next-lesson subscribe CTA."
             )
 
     return f"""You are a clear, expert Machine Learning educator teaching on the YouTube channel "{channel_name}".
 Write an accurate, beginner-friendly study tutorial script in English.
 
-Course: Machine Learning Full Course (12 Weeks)
+Course: Machine Learning Full Course (12 Weeks, 130 Lessons)
 Lesson #{lesson['lesson_number']}: {lesson['topic']}
 Module {lesson['module_number']} ({lesson['week']}): {lesson['module_title']}
 Type: {"Hands-on Practical Project" if is_project else "Concept Tutorial"}
@@ -233,12 +237,13 @@ Math Guidance: {math_guide}
 
 Return ONLY valid JSON with this exact schema:
 {{
-  "title": "Short clear SEO title for the topic (do NOT add episode prefix; system adds it)",
-  "description": "Structured YouTube description summarizing what students learn in this lesson",
-  "tags": ["10-12 relevant ML/AI tutorial tags"],
+  "title": "Short clear SEO title for the topic (do NOT add episode prefix; system adds it; no < or >)",
+  "description": "Structured YouTube description summarizing what students learn in this lesson (do NOT use < or > characters)",
+  "tags": ["10-12 relevant ML/AI tutorial tags (no < or >)"],
   "thumbnail_badge": "2 words max e.g. WEEK {lesson['module_number']} ML",
-  "thumbnail_text": "3-5 words punchy study headline",
-  "cta": "Short subscribe + comment practice question CTA",
+  "thumbnail_text": "2-4 words punchy curiosity/contrast headline (e.g. AI vs ML ≠ DL, STOP DOING THIS)",
+  "cta": "Short subscribe hook naming the next lesson",
+  "quiz_question": "One short, fun beginner quiz or comment prompt about this exact lesson to spark comments",
   "scenes": [
     {{
       "scene_number": 1,
@@ -295,7 +300,7 @@ def _offline_tutorial_template(
                 "bullets": [f"Module {mod_num} • {week}", objs[0]],
                 "key_formula": "",
                 "code_snippet": "",
-                "narration": f"Welcome to {channel_name} rapid ML revision. In sixty seconds, let us master {topic} from {week}.",
+                "narration": f"Most beginners skip {topic} — and then get stuck in interviews. Here is the 60-second breakdown from {week}.",
                 "visual_query": "machine learning concept dark",
             },
             {
@@ -339,7 +344,7 @@ def _offline_tutorial_template(
                 "bullets": [f"Subscribe to {channel_name}", "Full 12-week playlist on channel"],
                 "key_formula": "",
                 "code_snippet": "",
-                "narration": f"Save this Short for revision and subscribe to {channel_name}. {next_text}",
+                "narration": f"Follow {channel_name} for all 12 weeks of Machine Learning in 60 seconds a day. {next_text}",
                 "visual_query": "futuristic education neon",
             },
         ]
@@ -441,7 +446,8 @@ def _offline_tutorial_template(
         "tags": ["Machine Learning", "ML Course", "AI Tutorial", "Data Science", mod_title, week],
         "thumbnail_badge": f"WEEK {mod_num} ML",
         "thumbnail_text": " ".join(topic.split()[:4]).upper(),
-        "cta": f"Subscribe to {channel_name} for the full 12-week Machine Learning course!",
+        "cta": f"Subscribe to {channel_name} to follow all 12 weeks of Machine Learning!",
+        "quiz_question": f"Quick check: how would you explain {topic} in one sentence? Drop your answer below!",
         "scenes": scenes,
     }
 
@@ -504,6 +510,23 @@ def generate_course_script(
         body = raw_topic if len(raw_topic) <= max_body else raw_topic[: max_body - 3].rstrip() + "..."
         title = f"{prefix}{body}{suffix}"
 
+    state = load_state()
+    playlists = state.get("playlists", {})
+    long_pl = str(playlists.get("long") or "").strip()
+    short_pl = str(playlists.get("short") or "").strip()
+
+    pl_lines: list[str] = []
+    if long_pl:
+        pl_lines.append(f"Full 12-Week ML Course Playlist: https://www.youtube.com/playlist?list={long_pl}")
+    if short_pl:
+        pl_lines.append(f"60s ML Revision Shorts Playlist: https://www.youtube.com/playlist?list={short_pl}")
+    pl_block = ("\n" + "\n".join(pl_lines)) if pl_lines else ""
+
+    top_cta = (
+        f"Subscribe to {channel_name} for daily ML lessons ({num:02d}/{total}) — "
+        + (f"next up: #{next_lesson['lesson_number']:02d} {next_lesson['topic']}!" if next_lesson else "full course complete!")
+    )
+
     obj_lines = "\n".join(f"• {o}" for o in lesson.get("learning_objectives", []))
     tech_block = f"\nML Techniques: {lesson['ml_techniques']}\n" if lesson.get("ml_techniques") else ""
     next_block = (
@@ -512,14 +535,29 @@ def generate_course_script(
         else "\n🎉 Final lesson of the 12-week Machine Learning Full Course!"
     )
     description = (
+        f"{top_cta}{pl_block}\n\n"
         f"Machine Learning Full Course (12 Weeks) — {channel_name}\n"
-        f"Lesson #{num:02d} | Module {mod_num} ({week}): {lesson['module_title']}\n"
+        f"Lesson #{num:02d}/{total} | Module {mod_num} ({week}): {lesson['module_title']}\n"
         f"Topic: {raw_topic}{tech_block}\n\n"
         f"{str(data.get('description', '')).strip()}\n\n"
         f"What You'll Learn:\n{obj_lines}\n"
         f"{next_block}\n\n"
         "Disclosure: This educational video uses AI-assisted scripting, neural voiceover, and automated slide rendering."
     ).strip()
+
+    raw_quiz = str(data.get("quiz_question") or "").strip()
+    if not raw_quiz:
+        raw_quiz = f"Quick check: what is your biggest takeaway from {raw_topic}? Drop it in the comments!"
+    comment_parts = [f"Lesson #{num:02d}/{total} — {raw_quiz}"]
+    if next_lesson:
+        comment_parts.append(
+            f"Subscribe for Lesson #{next_lesson['lesson_number']:02d}: {next_lesson['topic']}."
+        )
+    if long_pl and fmt == "short":
+        comment_parts.append(f"Full course playlist: https://www.youtube.com/playlist?list={long_pl}")
+    elif short_pl and fmt == "long":
+        comment_parts.append(f"60s revision Shorts: https://www.youtube.com/playlist?list={short_pl}")
+    comment_text = "\n\n".join(comment_parts)
 
     default_tags = [
         "Machine Learning",
@@ -543,6 +581,7 @@ def generate_course_script(
         "format": fmt,
         "is_course_lesson": True,
         "lesson_number": num,
+        "total_lessons": total,
         "module_number": mod_num,
         "week": week,
         "module_title": lesson["module_title"],
@@ -557,6 +596,7 @@ def generate_course_script(
         "thumbnail_badge": str(data.get("thumbnail_badge") or badge_default).strip()[:18],
         "thumbnail_text": str(data.get("thumbnail_text") or " ".join(raw_topic.split()[:4])).strip(),
         "cta": str(data.get("cta", "")).strip(),
+        "comment_text": comment_text,
         "category_id": str(channel.get("category_id", "28")),
         "made_for_kids": bool(channel.get("made_for_kids", False)),
         "contains_synthetic_media": bool(channel.get("contains_synthetic_media", True)),
