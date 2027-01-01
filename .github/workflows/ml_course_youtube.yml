@@ -2,10 +2,10 @@ name: 12-Week ML Tutorial Course (DigitalAIAcademy)
 
 on:
   schedule:
-    # Daily 60-second revision Short at 14:00 UTC (7:30 PM IST)
-    - cron: '0 14 * * *'
-    # Full Long-form tutorial every ALTERNATE day at 15:00 UTC (8:30 PM IST)
-    - cron: '0 15 * * *'
+    # Daily 60-second revision Short at 14:17 UTC (7:47 PM IST — off :00 to avoid GitHub queue delays)
+    - cron: '17 14 * * *'
+    # Full Long-form tutorial every ALTERNATE day at 15:23 UTC (8:53 PM IST — off :00 to avoid queue delays)
+    - cron: '23 15 * * *'
   workflow_dispatch:
     inputs:
       format:
@@ -39,6 +39,9 @@ on:
 permissions:
   contents: write
 
+env:
+  TZ: Asia/Kolkata
+
 concurrency:
   group: ml-course-youtube
   cancel-in-progress: false
@@ -56,22 +59,28 @@ jobs:
           SCHEDULE_CRON: ${{ github.event.schedule }}
           INPUT_FORMAT: ${{ github.event.inputs.format }}
         run: |
+          IST_NOW=$(date '+%Y-%m-%d %H:%M:%S %Z')
+          IST_DATE=$(date '+%Y-%m-%d')
+          IST_DAY=$(( $(date -u -d "$IST_DATE" +%s) / 86400 ))
+          echo "Trigger: $EVENT_NAME | Cron: $SCHEDULE_CRON | IST: $IST_NOW (day $IST_DAY)"
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "should_run=true" >> "$GITHUB_OUTPUT"
             echo "format=${INPUT_FORMAT:-long}" >> "$GITHUB_OUTPUT"
-          elif [ "$SCHEDULE_CRON" = "0 14 * * *" ]; then
+          elif [ "$SCHEDULE_CRON" = "17 14 * * *" ]; then
             echo "should_run=true" >> "$GITHUB_OUTPUT"
             echo "format=short" >> "$GITHUB_OUTPUT"
-          elif [ "$SCHEDULE_CRON" = "0 15 * * *" ]; then
-            EPOCH_DAY=$(( $(date -u +%s) / 86400 ))
-            if [ $(( EPOCH_DAY % 2 )) -eq 0 ]; then
+          elif [ "$SCHEDULE_CRON" = "23 15 * * *" ]; then
+            if [ $(( IST_DAY % 2 )) -eq 0 ]; then
               echo "should_run=true" >> "$GITHUB_OUTPUT"
               echo "format=long" >> "$GITHUB_OUTPUT"
             else
-              echo "Skipping long-form today (alternate-day schedule)."
+              echo "Skipping long-form today ($IST_DATE IST, alternate-day schedule)."
               echo "should_run=false" >> "$GITHUB_OUTPUT"
               echo "format=long" >> "$GITHUB_OUTPUT"
             fi
+          else
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "format=short" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Checkout repository
